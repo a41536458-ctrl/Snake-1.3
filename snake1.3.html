@@ -1,0 +1,1330 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>SNAKE 1.3 | Фикс частоты бонусов</title>
+    
+    <style>
+        /* CSS Стили V1.3 - НОВЫЙ ДИЗАЙН */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            text-align: center;
+            /* НОВЫЙ ФОН: Агрессивный красно-оранжевый градиент */
+            background: linear-gradient(135deg, #A50000, #FF4500);
+            color: #ecf0f1;
+            margin: 0;
+            padding: 0;
+            min-height: 100vh; 
+            transition: background 0.3s; 
+        }
+
+        /* --- ГЛАВНОЕ МЕНЮ ----------------------------------- */
+        #main-menu-content {
+            display: none; 
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%; 
+            position: fixed; 
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, #A50000, #FF4500);
+            z-index: 999; 
+        }
+        #main-menu-content.active {
+            display: flex;
+        }
+
+        #menu-title {
+            font-size: 4em; /* Увеличенный размер */
+            font-weight: bold;
+            margin-bottom: 70px; /* Больше отступ */
+            color: white;
+            text-shadow: 4px 4px 8px rgba(0, 0, 0, 0.6);
+            letter-spacing: 5px;
+        }
+
+        /* --- НОВАЯ СЕТКА ДЛЯ КНОПОК МЕНЮ (Древовидная структура) --- */
+        .menu-grid {
+            display: grid;
+            grid-template-areas: 
+                ". play ."
+                "achievements shop stats"
+                "achievements inventory stats"
+                "achievements cases stats";
+            /* Настроено под 4 центральные кнопки и 2 боковые */
+            grid-template-columns: 200px 200px 200px; 
+            grid-template-rows: 70px repeat(3, 60px); 
+            gap: 10px 20px;
+            justify-items: center;
+            align-items: center;
+        }
+
+        /* СТИЛИ ДЛЯ КНОПОК МЕНЮ */
+        .menu-button {
+            width: 180px; /* Увеличенная ширина */
+            height: 50px;
+            border: 2px solid #333;
+            border-radius: 5px;
+            background-color: #f1c40f; /* Яркий желтый */
+            color: #333;
+            font-size: 1.2em;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.6);
+            transition: transform 0.1s, box-shadow 0.1s, background-color 0.2s;
+        }
+        .menu-button:hover {
+            box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.6);
+            transform: translate(3px, 3px);
+            background-color: #ffcc00;
+        }
+
+        /* Привязка к зонам сетки */
+        #btn-play { grid-area: play; width: 200px; height: 60px; background-color: #2ecc71; color: white; margin-bottom: 10px;} 
+        #btn-play:hover { background-color: #27ae60; }
+        
+        /* Боковые кнопки растягиваются на 3 ряда */
+        #btn-achievements { grid-area: achievements; height: 190px; }
+        #btn-stats { grid-area: stats; height: 190px; }
+        
+        #btn-shop { grid-area: shop; }
+        #btn-inventory { grid-area: inventory; }
+        #btn-cases { grid-area: cases; }
+
+
+        /* --- МЕНЮ СЛОЖНОСТИ/РЕЖИМА (difficulty-menu-content) --- */
+        #difficulty-menu-content {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.95); /* Темный фон для контраста */
+            z-index: 1001;
+        }
+        #difficulty-menu-content.active {
+            display: flex;
+        }
+        
+        .difficulty-options, .map-options {
+            display: flex;
+            gap: 30px;
+            margin-bottom: 40px;
+            padding: 20px;
+            border: 1px solid #7f8c8d;
+            border-radius: 8px;
+        }
+        .difficulty-options button, .map-options button {
+             width: 160px;
+             height: 40px;
+             background-color: #34495e;
+             color: white;
+             border: 2px solid transparent;
+             cursor: pointer;
+             transition: all 0.2s;
+        }
+        .difficulty-options button.selected, .map-options button.selected {
+            border-color: #f1c40f;
+            box-shadow: 0 0 10px rgba(241, 196, 15, 0.8);
+            transform: scale(1.05);
+        }
+        
+        #btn-start-game {
+            margin-top: 30px;
+            width: 250px;
+            height: 60px;
+            font-size: 1.5em;
+            background-color: #2ecc71;
+            color: white;
+        }
+        #btn-start-game:hover {
+            background-color: #27ae60;
+        }
+
+
+        /* --- UI ВЕРХНИЙ ПАНЕЛЬ ДЛЯ ВКЛАДОК --- */
+        #header-bar {
+            position: fixed; 
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 10px 20px;
+            background-color: #34495e;
+            display: none; 
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+        }
+
+        #progression-display { 
+            display: none; 
+            align-items: center; 
+            font-size: 1.2em; 
+        }
+        
+        .currency-item { display: flex; align-items: center; margin-left: 15px; padding: 5px 10px; background-color: #2c3e50; border-radius: 5px; border: 1px solid #7f8c8d; }
+        .currency-item span { margin-left: 5px; font-weight: bold; }
+        .coin-icon { color: gold; margin-right: 5px; }
+        .score-icon { color: #f39c12; margin-right: 5px; }
+
+        .back-button { 
+            background-color: #c0392b; 
+            color: white; 
+            font-weight: bold;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        
+        /* --- ОБЩИЙ КОНТЕНТ ВКЛАДОК --------------------------------------- */
+        .tab-content { 
+            display: none; 
+            padding-top: 80px; 
+            padding-bottom: 50px; 
+            width: 90%; 
+            max-width: 1000px; 
+            margin-left: auto; 
+            margin-right: auto; 
+            background-color: transparent; 
+            min-height: auto; 
+            position: relative; 
+        }
+        .tab-content.active { 
+            display: block; 
+            z-index: 500;
+        }
+        .tab-content h2 { margin-top: 0; padding-top: 20px; }
+
+        /* ИГРОВОЕ ПОЛЕ */
+        #game-content { min-height: 100vh; } 
+        #gameCanvas { border: 5px solid #2980b9; display: block; margin: 20px auto; background-color: #111; }
+        
+        /* --- ОСТАЛЬНЫЕ СТИЛИ (МАГАЗИН, КЕЙСЫ, СТАТИСТИКА...) --- */
+        
+        #skins-list, #inventory-skins-list { 
+            display: flex; flex-wrap: wrap; justify-content: center; gap: 15px; 
+            margin-top: 20px;
+        }
+        .skin-item { 
+            width: 160px; padding: 15px 10px; border-radius: 8px; box-shadow: 0 4px 8px rgba(0, 0, 0, 0.4); transition: transform 0.2s; text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+        }
+        .rarity-common { color: #9E9E9E; } .rarity-rare { color: #f39c12; } .rarity-epic { color: #9b59b6; } 
+        .rarity-legendary { color: #FFD700; } .rarity-mythical { color: #c0392b; }
+
+        #case-result-wrapper { position: relative; width: 700px; height: 120px; margin: 30px auto; border: 3px solid #7f8c8d; overflow: hidden; }
+        #skin-roll { display: flex; position: absolute; left: 0; top: 0; transition: transform 5s cubic-bezier(0.2, 0.9, 0.3, 1); }
+        .roll-item { min-width: 100px; height: 120px; line-height: 120px; border-right: 1px solid rgba(0, 0, 0, 0.2); box-sizing: border-box; font-size: 0.8em; text-align: center; padding: 5px; cursor: default; }
+
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; margin-top: 30px; }
+        .stat-item { background-color: #2c3e50; padding: 20px; border-radius: 8px; }
+
+        .achievement-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; margin-top: 30px; }
+        .achievement-item { width: 200px; padding: 15px; border-radius: 8px; background-color: #2c3e50; border: 2px solid transparent; }
+        .achievement-item.unlocked { border-color: #f1c40f; box-shadow: 0 0 10px rgba(241, 196, 15, 0.5); }
+
+        /* Стиль для кнопки Админ */
+        #admin-controls button[onclick*="grantAdminCoins"] {
+            background-color: #9b59b6 !important; /* Фиолетовый */
+        }
+    </style>
+</head>
+<body>
+    
+    <div id="header-bar">
+        <button class="back-button" onclick="showTab('main-menu')">← Меню</button>
+        
+        <div id="progression-display">
+            <div class="currency-item">
+                <span class="score-icon">★</span>
+                <span id="score">0</span>
+            </div>
+            <div class="currency-item">
+                <span class="coin-icon">💰</span>
+                <span id="coins">0</span>
+            </div>
+            <button onclick="convertScoreToCoins()" style="background-color: #2ecc71; margin-left: 10px;">Обмен (3:1)</button>
+        </div>
+        
+        <button onclick="saveProgress(true)" style="background-color: #f39c12;">💾 Сохранить</button>
+    </div>
+    
+    
+    <div id="main-menu-content" class="tab-content active">
+        <div id="menu-title">SNAKE 1.3</div>
+        <div class="menu-grid">
+            
+            <div id="btn-play" class="menu-button" onclick="showTab('difficulty-menu')">▶️ ИГРАТЬ</div> 
+            
+            <div id="btn-achievements" class="menu-button" onclick="showTab('achievements')">🏆 ДОСТИЖЕНИЯ</div>
+            <div id="btn-stats" class="menu-button" onclick="showTab('stats')">📊 СТАТИСТИКА</div>
+            
+            <div id="btn-shop" class="menu-button" onclick="showTab('shop')">🛒 МАГАЗИН</div>
+            <div id="btn-inventory" class="menu-button" onclick="showTab('inventory')">📦 ИНВЕНТАРЬ</div>
+            <div id="btn-cases" class="menu-button" onclick="showTab('cases')">🔑 КЕЙСЫ</div>
+        </div>
+    </div>
+    
+    <div id="difficulty-menu-content" class="tab-content">
+        <div id="menu-title" style="margin-bottom: 30px;">Выберите Режим</div>
+        
+        <h3>1. Сложность (Скорость)</h3>
+        <div class="difficulty-options">
+            <button id="speed-150" onclick="selectDifficulty(150, this)" style="background-color: #2ecc71;">🐢 Легко (150ms)</button>
+            <button id="speed-100" onclick="selectDifficulty(100, this)" style="background-color: #3498db;" class="selected">🚶 Нормально (100ms)</button>
+            <button id="speed-50" onclick="selectDifficulty(50, this)" style="background-color: #e74c3c;">⚡️ Сложно (50ms)</button>
+        </div>
+        
+        <h3>2. Режим Карты</h3>
+        <p style="color: #c0392b;">Внимание: Во всех режимах включена смерть от границ!</p>
+        <div class="map-options">
+            <button id="map-classic" onclick="selectMapMode('classic', this)" class="selected">🗺️ Классика</button>
+            <button id="map-walls" onclick="selectMapMode('walls', this)">🧱 Стены</button>
+            <button id="map-portal" onclick="selectMapMode('portal', this)">🌀 Порталы</button>
+        </div>
+
+        <button id="btn-start-game" onclick="startGame()">НАЧАТЬ ИГРУ</button>
+        <button class="back-button" onclick="showTab('main-menu')" style="margin-top: 20px;">← Назад</button>
+    </div>
+
+
+    <div id="game-content" class="tab-content">
+        <h2>Текущий скин: <span id="current-skin-name">Зеленый</span></h2>
+        <button onclick="startGame()">Перезапустить Игру</button> 
+        <canvas id="gameCanvas" width="500" height="500"></canvas>
+    </div>
+
+    <div id="shop-content" class="tab-content">
+        <h2>Магазин Скинов</h2>
+        <div id="skins-list"></div>
+    </div>
+
+    <div id="cases-content" class="tab-content">
+        <h2>Открыть Кейс</h2>
+        
+        <div id="case-container-basic" style="margin-bottom: 50px; border: 2px solid #3498db; padding: 20px; border-radius: 10px;">
+            <h3>"Случайный Скин" Кейс (Цена: 15 монет)</h3>
+            <p>Шанс на мифический скин: 2%.</p>
+            <div id="buy-case-area">
+                <button id="buy-case-button" onclick="buyCase(15, 'basic')">Купить Кейс (15 монет)</button>
+            </div>
+        </div>
+
+        <div id="case-container-rare" style="border: 2px solid #f1c40f; padding: 20px; border-radius: 10px;">
+            <h3>⭐ ПРЕМИУМ-Кейс (Цена: 50 монет)</h3>
+            <p>Шанс на мифический скин: 8%.</p>
+            <button onclick="buyCase(50, 'premium')">Купить Премиум-Кейс (50 монет)</button>
+        </div>
+
+        <div id="case-result-wrapper">
+            <div id="indicator"></div> 
+            <div id="skin-roll"></div>
+        </div>
+
+        <div id="case-controls">
+            <button id="open-case-button" onclick="openCaseAnimation()" disabled style="background-color: #555;">Открыть Кейс</button>
+            <div id="case-status">Купите кейс, чтобы начать.</div>
+        </div>
+
+        <h4>Базовые Шансы выпадения:</h4>
+        <ul style="list-style: none; padding: 0;">
+            <li class="rarity-common">Обычные: 45%</li>
+            <li class="rarity-rare">Редкие: 30%</li>
+            <li class="rarity-epic">Эпические: 15%</li>
+            <li class="rarity-legendary">Легендарные: 8%</li>
+            <li class="rarity-mythical">Мифические: 2%</li>
+        </ul>
+    </div>
+    
+    <div id="inventory-content" class="tab-content">
+        <h2>Ваш Инвентарь</h2>
+
+        <h3>Ваши Скины</h3>
+        <p>Продажа скинов: 50% от стоимости покупки.</p>
+        <div id="inventory-skins-list"></div>
+
+        <h3>Обмен очков на монеты</h3>
+        <button onclick="convertScoreToCoins()" style="background-color: #2ecc71; font-size: 1.1em;">Обменять Очки (3:1)</button>
+
+        <div id="admin-controls">
+            <h3>Специальные функции</h3>
+            <button onclick="showPromocodes()" style="background-color: #3498db;">🔑 Промокоды</button>
+            <button onclick="grantAdminCoins()">👑 Admin</button>
+        </div>
+    </div>
+
+    <div id="stats-content" class="tab-content">
+        <h2>Статистика Игрока</h2>
+        <div class="stats-grid" id="stats-display"></div>
+    </div>
+
+    <div id="achievements-content" class="tab-content">
+        <h2>Достижения</h2>
+        <p>Получайте медали за особые игровые заслуги.</p>
+        <div class="achievement-grid" id="achievements-display"></div>
+    </div>
+
+
+    <script>
+        // --- ПЕРЕМЕННЫЕ И НАСТРОЙКИ ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const gridSize = 25; 
+        const tileCount = canvas.width / gridSize;
+        let snake = [];
+        let food = {};
+        let dx = 0;
+        let dy = 0;
+        let gameLoopInterval;
+        let isGameOver = false;
+        
+        // --- НОВЫЕ ПЕРЕМЕННЫЕ V1.3 ---
+        let baseFrameRate = 100; // Выбранная сложность (ms)
+        let gameSpeed = 100;      // Текущая скорость
+        let mapMode = 'classic'; // Выбранный режим карты
+        let walls = [];          // Массив для координат стен
+        let portals = [];        // Массив для координат порталов
+        let slowDownTimer = null; 
+        let doubleScoreTimer = null; // Таймер для бонуса x2 очков
+        let reverseControlActive = false; // Флаг обратного управления
+        // -----------------------------
+        
+        let foodType = 'normal'; 
+        let score = 0;
+        let coins = 0;
+        let equippedSkin = 'green';
+        const CONVERSION_RATE = 3; 
+        let casesOwned = 0; 
+
+        // Глобальная статистика игрока
+        let gameStats = {
+            maxScore: 0,
+            totalScore: 0,
+            totalApplesEaten: 0,
+            totalDeaths: 0,
+            goldApplesCaught: 0,
+            poisonApplesCaught: 0,
+            adminAccessUsed: false,
+            activatedPromocodes: {},
+            maxTailLength: 1,
+            portalJumps: 0, // Добавлено для достижения
+            timesSlowed: 0,
+            timesDoubleScore: 0,
+            timesReverseControl: 0,
+        };
+
+        const SKINS = { 
+            'green':    { price: 0, color: '#4CAF50', owned: true, name: 'Зеленый (База)', rarity: 'common' },
+            'blue':     { price: 10, color: '#2196F3', owned: false, name: 'Синий', rarity: 'common' },
+            'cyan':     { price: 25, color: '#00BCD4', owned: false, name: 'Бирюзовый', rarity: 'common' },
+            'grey':     { price: 30, color: '#9E9E9E', owned: false, name: 'Серый', rarity: 'common' },
+            'yellow':   { price: 50, color: '#FFEB3B', owned: false, name: 'Желтый', rarity: 'rare' },
+            'red':      { price: 80, color: '#FF5733', owned: false, name: 'Красный', rarity: 'rare' },
+            'orange':   { price: 100, color: '#FF9800', owned: false, name: 'Оранжевый', rarity: 'rare' },
+            'brown':    { price: 120, color: '#795548', owned: false, name: 'Коричневый', rarity: 'rare' },
+            'purple':   { price: 150, color: '#8A2BE2', owned: false, name: 'Фиолетовый (Эпик)', rarity: 'epic' },
+            'pink':     { price: 200, color: '#E91E63', owned: false, name: 'Розовый', rarity: 'epic' },
+            'black':    { price: 250, color: '#333333', owned: false, name: 'Черный', rarity: 'epic' },
+            'magenta':  { price: 300, color: '#FF00FF', owned: false, name: 'Маджента', rarity: 'epic' },
+            'gold':     { price: 350, color: '#FFD700', owned: false, name: 'Золотой', rarity: 'legendary' },
+            'diamond':  { price: 500, color: '#B9F2FF', owned: false, name: 'Бриллиант', rarity: 'legendary' },
+            'lava':     { price: 750, color: '#F44336', owned: false, name: 'Лава (Миф.)', rarity: 'mythical' },
+            'darkmatter': { price: 1000, color: '#1B2A49', owned: false, name: 'Темная Материя', rarity: 'mythical' },
+            'hologram': { price: 1500, color: '#00FFFF', owned: false, name: 'Голограмма', rarity: 'mythical' },
+            'rainbow':  { price: 5000, color: 'linear-gradient(90deg, red, orange, yellow, green, blue, indigo, violet)', owned: false, name: 'Радуга (Спец.)', rarity: 'mythical' },
+        };
+        const BASIC_CASE_PRICE = 15;
+        const PREMIUM_CASE_PRICE = 50;
+        const BASIC_CASE_CHANCES = { 'common': 45, 'rare': 30, 'epic': 15, 'legendary': 8, 'mythical': 2 };
+        const PREMIUM_CASE_CHANCES = { 'common': 20, 'rare': 30, 'epic': 30, 'legendary': 12, 'mythical': 8 };
+        const PROMOCODES = {
+            'SNAKECREATOR': { type: 'coins', amount: 10, message: '🎉 +10 Монет за создание игры!' },
+            'SNAKEGAME': { type: 'case', amount: 1, message: '🎁 +1 Кейс! Удачи в открытии!' },
+            'TOPER': { type: 'skin', skinId: 'red', message: '🐍 Вы получили скин "Красный"!' },
+            'ADMIN_GOLD': { type: 'admin', message: '👑 ADMIN MODE АКТИВИРОВАН!' } 
+        };
+
+        const ACHIEVEMENTS = {
+            'bugged': { name: 'Багованный', description: 'Зайти в самую багованную версию (V1.3).', icon: '🐛', unlocked: false, check: () => true, silent: true }, 
+            'goldKing': { name: 'Золотой Король', description: 'Поймать 10 Золотых Яблок.', icon: '👑', unlocked: false, check: () => gameStats.goldApplesCaught >= 10 },
+            'adminAccess': { name: 'Админ', description: 'Получить доступ к админке.', icon: '🔑', unlocked: false, check: () => gameStats.adminAccessUsed },
+            'corpse': { name: 'Мертвец', description: 'Поймать 5 Ядовитых Яблок.', icon: '💀', unlocked: false, check: () => gameStats.poisonApplesCaught >= 5 },
+            'legendaryBug': { name: 'Легенда 1.0', description: 'Найден и исправлен Баг Телепортации Яблок (V1.0 - V1.2).', icon: '🕰️', unlocked: false, check: () => true },
+            'epicTail': { name: 'Эпический Хвост', description: 'Длина змейки достигла 15 сегментов.', icon: '🐉', unlocked: false, check: () => snake.length >= 15 },
+            'hundredScore': { name: 'Сотня Очков', description: 'Набрать 100 очков в одной игре.', icon: '💯', unlocked: false, check: () => score >= 100 },
+            'wallMaster': { name: 'Мастер Стен', description: 'Победить в режиме "Стены" со счетом 20+.', icon: '🧱', unlocked: false, check: () => mapMode === 'walls' && score >= 20 },
+            'portalJumper': { name: 'Прыгун Портала', description: 'Переместиться через портал 10 раз за игру.', icon: '🌀', unlocked: false, check: () => gameStats.portalJumps >= 10 },
+            'booster': { name: 'Бустер', description: 'Активировать бонус x2 очков 5 раз.', icon: '🚀', unlocked: false, check: () => gameStats.timesDoubleScore >= 5 },
+        };
+
+        // Элементы DOM
+        const scoreDisplay = document.getElementById('score');
+        const coinsDisplay = document.getElementById('coins');
+        const rollElement = document.getElementById('skin-roll');
+        const openCaseButton = document.getElementById('open-case-button');
+        const caseStatus = document.getElementById('case-status');
+        const progressionDisplay = document.getElementById('progression-display');
+        const headerBar = document.getElementById('header-bar');
+        const difficultyMenuContent = document.getElementById('difficulty-menu-content'); 
+        const statsDisplay = document.getElementById('stats-display'); 
+        
+        let caseReady = false; 
+        let winningsId = null; 
+        const rollItemWidth = 100; 
+        
+        // --- ФУНКЦИИ ВЫБОРА РЕЖИМА И СЛОЖНОСТИ V1.3 ---
+        
+        window.selectDifficulty = function(speed, button) {
+            baseFrameRate = speed;
+            document.querySelectorAll('.difficulty-options button').forEach(btn => btn.classList.remove('selected'));
+            button.classList.add('selected');
+        }
+
+        window.selectMapMode = function(mode, button) {
+            mapMode = mode;
+            document.querySelectorAll('.map-options button').forEach(btn => btn.classList.remove('selected'));
+            button.classList.add('selected');
+        }
+        
+        // --- ИГРОВАЯ ЛОГИКА ---
+        
+        window.startGame = function() {
+            difficultyMenuContent.classList.remove('active');
+            showTab('game'); 
+            
+            resetGame();
+            
+            gameSpeed = baseFrameRate; 
+            
+            generateMapFeatures();
+            
+            gameLoopInterval = setInterval(update, gameSpeed); 
+            updateAllUI();
+        }
+
+        function resetGame() { 
+            snake = [{x: 10, y: 10}]; 
+            dx = 1; 
+            dy = 0; 
+            isGameOver = false; 
+            score = 0;
+            foodType = 'normal'; 
+            
+            if (slowDownTimer) clearTimeout(slowDownTimer); 
+            if (doubleScoreTimer) clearTimeout(doubleScoreTimer); 
+            gameStats.portalJumps = 0;
+            gameSpeed = baseFrameRate;
+            reverseControlActive = false;
+            
+            if (gameLoopInterval) clearInterval(gameLoopInterval); 
+            
+            generateFood(); 
+        }
+        
+        function generateMapFeatures() {
+            walls = [];
+            portals = [];
+
+            if (mapMode === 'walls') {
+                for (let i = 0; i < tileCount; i++) {
+                    walls.push({ x: i, y: 0 });
+                    walls.push({ x: i, y: tileCount - 1 });
+                    walls.push({ x: 0, y: i });
+                    walls.push({ x: tileCount - 1, y: i });
+                }
+                for (let i = 5; i <= 15; i++) {
+                    walls.push({ x: 10, y: i });
+                }
+            } else if (mapMode === 'portal') {
+                portals = [
+                    generateSafeTile(), 
+                    generateSafeTile()  
+                ];
+                if (portals.some(p => p.x === food.x && p.y === food.y)) {
+                    generateFood();
+                }
+            }
+        }
+        
+        function generateSafeTile() {
+            let tile;
+            do {
+                tile = { x: Math.floor(Math.random() * tileCount), y: Math.floor(Math.random() * tileCount) };
+            } while (snake.some(segment => segment.x === tile.x && segment.y === tile.y) || 
+                     walls.some(wall => wall.x === tile.x && wall.y === tile.y) || 
+                     portals.some(portal => portal.x === tile.x && portal.y === tile.y));
+            return tile;
+        }
+
+        function generateFood() { 
+             let newFood = generateSafeTile();
+             let type;
+             
+             const rand = Math.random() * 100;
+             
+             // --- ИЗМЕНЕННЫЕ ВЕРОЯТНОСТИ V1.3.4 ---
+             if (rand < 5) { // 5%
+                 type = 'gold';
+             } else if (rand < 7) { // 2% (5+2=7)
+                 type = 'poison';
+             } else if (rand < 9) { // 2% (7+2=9)
+                 type = 'slow';
+             } else if (rand < 14) { // 5% (9+5=14)
+                 type = 'doubleScore';
+             } else if (rand < 15) { // 1% (14+1=15)
+                 type = 'speedBoost';
+             } else { // 85%
+                 type = 'normal';
+             }
+             // ------------------------------------
+
+            food = newFood;
+            foodType = type;
+        }
+        
+        function checkCollision(head) { 
+            // 1. Коллизия с границами (теперь во всех режимах)
+            if (head.x < 0 || head.x >= tileCount || head.y < 0 || head.y >= tileCount) return true;
+            
+            // 2. Коллизия со стенами (только в режиме walls)
+            if (mapMode === 'walls' && walls.some(wall => wall.x === head.x && wall.y === head.y)) return true;
+            
+            // 3. Коллизия с хвостом (во всех режимах)
+            for (let i = 1; i < snake.length; i++) {
+                if (head.x === snake[i].x && head.y === snake[i].y) return true;
+            }
+            return false;
+        }
+        
+        function update() { 
+            if (isGameOver) return;
+            
+            let nextDx = dx;
+            let nextDy = dy;
+            
+            const head = { x: snake[0].x + nextDx, y: snake[0].y + nextDy };
+
+            if (checkCollision(head)) { gameOver(); return; }
+            
+            // Обработка порталов
+            if (mapMode === 'portal' && portals.length === 2) {
+                const portalA = portals[0];
+                const portalB = portals[1];
+
+                if (head.x === portalA.x && head.y === portalA.y) {
+                    head.x = portalB.x; head.y = portalB.y;
+                    gameStats.portalJumps++;
+                } else if (head.x === portalB.x && head.y === portalB.y) {
+                    head.x = portalA.x; head.y = portalA.y;
+                    gameStats.portalJumps++;
+                }
+            }
+
+
+            snake.unshift(head);
+            
+            let ate = false;
+
+            if (head.x === food.x && head.y === food.y) { 
+                ate = true;
+                gameStats.totalApplesEaten++; 
+                
+                let scoreMultiplier = doubleScoreTimer ? 2 : 1;
+                
+                if (foodType === 'normal') {
+                    score += 1 * scoreMultiplier;
+                } else if (foodType === 'gold') {
+                    score += 5 * scoreMultiplier; 
+                    coins += 1; 
+                    gameStats.goldApplesCaught++; 
+                } else if (foodType === 'poison') {
+                    score = Math.max(0, score - 5); 
+                    if (snake.length > 3) { snake.pop(); snake.pop(); } else if (snake.length > 1) { snake.pop(); }
+                    gameStats.poisonApplesCaught++; 
+                    alert('❌ ЯДОВИТОЕ ЯБЛОКО! -5 очков и хвост уменьшен.');
+                } else if (foodType === 'slow') { 
+                    const SLOW_SPEED = baseFrameRate + 100;
+                    const SLOW_DURATION = 5000;
+                    if (slowDownTimer) clearTimeout(slowDownTimer);
+                    
+                    gameSpeed = SLOW_SPEED; 
+                    clearInterval(gameLoopInterval);
+                    gameLoopInterval = setInterval(update, gameSpeed);
+                    slowDownTimer = setTimeout(() => {
+                        gameSpeed = baseFrameRate; 
+                        clearInterval(gameLoopInterval);
+                        gameLoopInterval = setInterval(update, gameSpeed);
+                        alert('⚡️ Эффект замедления закончился!');
+                        slowDownTimer = null;
+                    }, SLOW_DURATION);
+                    gameStats.timesSlowed++;
+                    alert('🐢 ЗАМЕДЛЕНИЕ! Скорость снижена на 5 секунд.');
+                } else if (foodType === 'doubleScore') { 
+                    const BOOST_DURATION = 7000; 
+                    if (doubleScoreTimer) clearTimeout(doubleScoreTimer);
+
+                    doubleScoreTimer = setTimeout(() => {
+                        doubleScoreTimer = null;
+                        alert('⏳ Эффект x2 очков закончился!');
+                    }, BOOST_DURATION);
+                    gameStats.timesDoubleScore++;
+                    alert('🚀 БУСТ! Очки x2 на 7 секунд!');
+                } else if (foodType === 'speedBoost') { 
+                    const REVERSE_DURATION = 5000;
+                    reverseControlActive = true;
+                    if (doubleScoreTimer) clearTimeout(doubleScoreTimer); 
+                    
+                    setTimeout(() => {
+                        reverseControlActive = false;
+                        alert('✅ Обратное управление отключено!');
+                    }, REVERSE_DURATION);
+                    gameStats.timesReverseControl++;
+                    alert('⚠️ ОБРАТНОЕ УПРАВЛЕНИЕ! Дебафф на 5 секунд.');
+                }
+
+                generateFood(); 
+            }
+            
+            if (!ate) { 
+                snake.pop(); 
+            }
+            
+            gameStats.maxScore = Math.max(gameStats.maxScore, score);
+            gameStats.maxTailLength = Math.max(gameStats.maxTailLength, snake.length);
+            
+            checkAchievements(); 
+            
+            drawGame(); 
+            updateAllUI();
+        }
+        
+        function drawGame() { 
+            ctx.fillStyle = 'black'; ctx.fillRect(0, 0, canvas.width, canvas.height); 
+            
+            if (mapMode === 'walls') {
+                ctx.fillStyle = '#999'; 
+                walls.forEach(wall => {
+                    ctx.fillRect(wall.x * gridSize, wall.y * gridSize, gridSize - 1, gridSize - 1);
+                });
+            }
+
+            if (mapMode === 'portal' && portals.length === 2) {
+                ctx.fillStyle = '#00FFFF'; 
+                ctx.fillRect(portals[0].x * gridSize, portals[0].y * gridSize, gridSize - 1, gridSize - 1);
+                ctx.fillStyle = '#FF00FF'; 
+                ctx.fillRect(portals[1].x * gridSize, portals[1].y * gridSize, gridSize - 1, gridSize - 1);
+            }
+            
+            if (foodType === 'normal') {
+                ctx.fillStyle = 'red';
+            } else if (foodType === 'gold') {
+                ctx.fillStyle = 'gold';
+            } else if (foodType === 'poison') {
+                ctx.fillStyle = '#9b59b6'; 
+            } else if (foodType === 'slow') { 
+                ctx.fillStyle = '#1ABC9C'; 
+            } else if (foodType === 'doubleScore') { 
+                ctx.fillStyle = '#F39C12'; 
+            } else if (foodType === 'speedBoost') { 
+                 ctx.fillStyle = '#8A2BE2'; 
+            }
+            
+            ctx.fillRect(food.x * gridSize, food.y * gridSize, gridSize - 1, gridSize - 1);
+            
+            const skin = SKINS[equippedSkin];
+            if (equippedSkin === 'rainbow') {
+                const colors = ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet'];
+                snake.forEach((segment, index) => {
+                    ctx.fillStyle = colors[index % colors.length];
+                    ctx.fillRect(segment.x * gridSize, segment.y * gridSize, gridSize - 1, gridSize - 1);
+                });
+            } else {
+                ctx.fillStyle = skin.color.startsWith('#') ? skin.color : 'white';
+                snake.forEach(segment => {
+                    ctx.fillRect(segment.x * gridSize, segment.y * gridSize, gridSize - 1, gridSize - 1);
+                });
+            }
+            
+            if (doubleScoreTimer) {
+                 ctx.fillStyle = 'rgba(255, 215, 0, 0.5)'; 
+                 ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+        
+        function gameOver() { 
+            isGameOver = true; 
+            clearInterval(gameLoopInterval); 
+            
+            if (slowDownTimer) clearTimeout(slowDownTimer);
+            if (doubleScoreTimer) clearTimeout(doubleScoreTimer);
+            gameSpeed = baseFrameRate;
+            reverseControlActive = false;
+            
+            gameStats.totalDeaths++; 
+            gameStats.totalScore += score; 
+            
+            ctx.fillStyle = 'white'; ctx.font = '30px Arial';
+            ctx.fillText(`Игра окончена! Счет: ${score}`, canvas.width / 2 - 150, canvas.height / 2);
+            updateAllUI(); 
+            checkAchievements();
+            saveProgress(false); // Сохраняем после смерти, но без уведомления
+        }
+        
+        document.addEventListener('keydown', e => { 
+            let key = e.key;
+            
+            if (reverseControlActive) {
+                if (key === 'ArrowUp') key = 'ArrowDown';
+                else if (key === 'ArrowDown') key = 'ArrowUp';
+                else if (key === 'ArrowLeft') key = 'ArrowRight';
+                else if (key === 'ArrowRight') key = 'ArrowLeft';
+            }
+
+            if (key === 'ArrowUp' && dy === 0) { dx = 0; dy = -1; }
+            else if (key === 'ArrowDown' && dy === 0) { dx = 0; dy = 1; }
+            else if (key === 'ArrowLeft' && dx === 0) { dx = -1; dy = 0; }
+            else if (key === 'ArrowRight' && dx === 0) { dx = 1; dy = 0; }
+        });
+
+        // --- УПРАВЛЕНИЕ ПРОГРЕССОМ ---
+        
+        function loadProgress() { 
+            const savedData = localStorage.getItem('snakeGameProgress');
+            if (savedData) {
+                const data = JSON.parse(savedData);
+                score = data.score || 0;
+                coins = data.coins || 0;
+                equippedSkin = data.equippedSkin || 'green';
+                casesOwned = data.casesOwned || 0; 
+                
+                baseFrameRate = data.baseFrameRate || 100;
+                mapMode = data.mapMode || 'classic'; 
+                gameSpeed = baseFrameRate;
+
+                if (data.gameStats) {
+                    Object.assign(gameStats, { ...data.gameStats, maxTailLength: data.gameStats.maxTailLength || 1 }); 
+                    if (!gameStats.activatedPromocodes) gameStats.activatedPromocodes = {};
+                    gameStats.timesSlowed = data.gameStats.timesSlowed || 0;
+                    gameStats.timesDoubleScore = data.gameStats.timesDoubleScore || 0;
+                    gameStats.timesReverseControl = data.gameStats.timesReverseControl || 0;
+                    gameStats.portalJumps = data.gameStats.portalJumps || 0;
+                } else {
+                    gameStats.activatedPromocodes = {};
+                }
+
+                if (data.skins) {
+                    for (const id in data.skins) {
+                        if (SKINS[id]) { SKINS[id].owned = data.skins[id].owned; }
+                    }
+                }
+                
+                if (data.achievements) {
+                    for (const id in data.achievements) {
+                        if (ACHIEVEMENTS[id]) { ACHIEVEMENTS[id].unlocked = data.achievements[id].unlocked; }
+                    }
+                }
+                
+                // Автоматическое разблокирование достижений
+                if (!ACHIEVEMENTS['legendaryBug'].unlocked) { ACHIEVEMENTS['legendaryBug'].unlocked = true; }
+                if (!ACHIEVEMENTS['bugged'].unlocked) { ACHIEVEMENTS['bugged'].unlocked = true; } 
+                
+            } else {
+                 SKINS['green'].owned = true;
+                 ACHIEVEMENTS['legendaryBug'].unlocked = true;
+                 ACHIEVEMENTS['bugged'].unlocked = true; 
+            }
+        }
+        
+        window.saveProgress = function(showNotification = false) { 
+            try {
+                const saveData = {
+                    score, coins, equippedSkin, casesOwned, gameStats, mapMode, 
+                    skins: Object.keys(SKINS).reduce((acc, id) => {
+                        acc[id] = { owned: SKINS[id].owned }; return acc;
+                    }, {}),
+                    achievements: Object.keys(ACHIEVEMENTS).reduce((acc, id) => { 
+                        acc[id] = { unlocked: ACHIEVEMENTS[id].unlocked }; return acc;
+                    }, {}),
+                    baseFrameRate
+                };
+                localStorage.setItem('snakeGameProgress', JSON.stringify(saveData));
+                if (showNotification) {
+                    alert('Прогресс сохранен!');
+                }
+            } catch (e) { console.error('Ошибка сохранения:', e); }
+        }
+        
+        // --- ФУНКЦИИ АДМИНКИ И ПРОМОКОДОВ ---
+
+        window.grantAdminCoins = function() {
+             const code = prompt('Введите секретный промокод для доступа к Admin:');
+             if (code && code.toUpperCase() === 'ADMIN_GOLD') {
+                coins += 1000000; // 1,000,000 монет
+                gameStats.adminAccessUsed = true;
+                checkAchievements();
+                updateAllUI();
+                alert('👑 ADMIN ACCESS АКТИВИРОВАН: +1,000,000 монет!');
+                saveProgress(false); // Тихое сохранение
+            } else {
+                alert('❌ Неверный секретный промокод!');
+            }
+        }
+
+        window.showPromocodes = function() {
+            const code = prompt('Введите промокод:');
+            if (code) {
+                applyPromocode(code.toUpperCase());
+            }
+        }
+
+        function applyPromocode(code) {
+            if (!PROMOCODES[code]) {
+                alert('❌ Неверный промокод.');
+                return;
+            }
+            if (gameStats.activatedPromocodes[code]) {
+                alert('⚠️ Этот промокод уже был активирован!');
+                return;
+            }
+
+            const promo = PROMOCODES[code];
+
+            if (promo.type === 'coins') {
+                coins += promo.amount;
+            } else if (promo.type === 'case') {
+                casesOwned += promo.amount;
+            } else if (promo.type === 'skin') {
+                if (SKINS[promo.skinId] && !SKINS[promo.skinId].owned) {
+                    SKINS[promo.skinId].owned = true;
+                } else if (SKINS[promo.skinId] && SKINS[promo.skinId].owned) {
+                    alert('Вы уже владеете этим скином.');
+                    return;
+                }
+            } else if (promo.type === 'admin' && code === 'ADMIN_GOLD') { 
+                grantAdminCoins(); 
+                return; 
+            }
+
+            gameStats.activatedPromocodes[code] = true;
+            alert(promo.message);
+            updateAllUI();
+            saveProgress(false); // Тихое сохранение
+        }
+
+
+        // --- УПРАВЛЕНИЕ UI И ВЫВОД СТАТИСТИКИ ---
+
+        function getRarityColor(rarity) {
+            const tempDiv = document.createElement('div');
+            tempDiv.className = `rarity-${rarity}`;
+            document.body.appendChild(tempDiv);
+            const color = window.getComputedStyle(tempDiv).color;
+            document.body.removeChild(tempDiv);
+            return color || '#ecf0f1';
+        }
+
+        function checkAchievements() {
+            let newlyUnlocked = false;
+            for (const id in ACHIEVEMENTS) {
+                const achievement = ACHIEVEMENTS[id];
+                
+                // Пропускаем 'bugged' так как оно выдается при загрузке
+                if (id !== 'bugged' && !achievement.unlocked && achievement.check()) { 
+                    achievement.unlocked = true;
+                    newlyUnlocked = true;
+                    if (!achievement.silent) {
+                        alert(`🏅 Достижение получено: ${achievement.name}!`); 
+                    }
+                }
+            }
+            if (newlyUnlocked && document.getElementById('achievements-content').classList.contains('active')) {
+                renderAchievements();
+            }
+        }
+
+        window.convertScoreToCoins = function() { 
+            if (score >= CONVERSION_RATE) {
+                const newCoins = Math.floor(score / CONVERSION_RATE);
+                const scoreSpent = newCoins * CONVERSION_RATE;
+                score -= scoreSpent; coins += newCoins; updateAllUI();
+                alert(`${scoreSpent} очков обменяно на ${newCoins} монет!`);
+                saveProgress(false); // Тихое сохранение
+            } else {
+                alert(`Нужно хотя бы ${CONVERSION_RATE} очка для обмена (текущее: ${score}).`);
+            }
+        }
+
+        // --- РЕНДЕР СТАТИСТИКИ ---
+        function renderStats() {
+            statsDisplay.innerHTML = '';
+            
+            const statsData = [
+                { title: 'Максимальный счет', value: gameStats.maxScore, unit: '★' },
+                { title: 'Всего набито очков', value: gameStats.totalScore, unit: '★' },
+                { title: 'Макс. длина хвоста', value: gameStats.maxTailLength, unit: '🐉' },
+                { title: 'Всего съедено яблок', value: gameStats.totalApplesEaten, unit: '🍏' },
+                { title: 'Золотых яблок поймано', value: gameStats.goldApplesCaught, unit: '⭐' },
+                { title: 'Ядовитых яблок поймано', value: gameStats.poisonApplesCaught, unit: '💀' },
+                { title: 'Схвачено x2 бонусов', value: gameStats.timesDoubleScore, unit: '🚀' },
+                { title: 'Схвачено Замедлений', value: gameStats.timesSlowed, unit: '🐢' },
+                { title: 'Схвачено Обратных управлений', value: gameStats.timesReverseControl, unit: '🔄' },
+                { title: 'Прыжков через портал', value: gameStats.portalJumps, unit: '🌀' },
+                { title: 'Всего смертей', value: gameStats.totalDeaths, unit: '😵' },
+            ];
+
+            statsData.forEach(stat => {
+                const item = document.createElement('div');
+                item.className = 'stat-item';
+                item.innerHTML = `
+                    <h4>${stat.unit} ${stat.value}</h4>
+                    <p>${stat.title}</p>
+                `;
+                statsDisplay.appendChild(item);
+            });
+        }
+
+        function renderShop() { 
+            const skinsList = document.getElementById('skins-list');
+            skinsList.innerHTML = '';
+            for (const id in SKINS) {
+                const skin = SKINS[id];
+                const listItem = document.createElement('div');
+                listItem.className = 'skin-item';
+                let skinColorStyle = skin.color.startsWith('linear-gradient') ? `background: ${skin.color}; color: #333;` : `background-color: ${skin.color}; color: ${['yellow', 'gold', 'diamond'].includes(id) ? '#333' : 'white'};`;
+                listItem.style = skinColorStyle;
+
+                let buttonHTML = `<h4>${skin.name}</h4><p class="rarity-${skin.rarity}">${skin.rarity.toUpperCase()}</p>`;
+                if (skin.owned) {
+                    buttonHTML += `<p style="margin-top: 10px;">✔️ КУПЛЕНО</p>`;
+                } else {
+                    buttonHTML += `<button class="btn-buy" onclick="buySkin('${id}', ${skin.price})">Купить (${skin.price} монет)</button>`;
+                }
+                listItem.innerHTML = buttonHTML; skinsList.appendChild(listItem);
+            }
+        }
+
+        function renderInventory() { 
+            const inventorySkinsList = document.getElementById('inventory-skins-list');
+            inventorySkinsList.innerHTML = '';
+            let hasSkins = false;
+            for (const id in SKINS) {
+                const skin = SKINS[id];
+                if (skin.owned) {
+                    hasSkins = true;
+                    const refundPrice = Math.floor(skin.price / 2);
+                    const listItem = document.createElement('div');
+                    listItem.className = 'skin-item';
+                    
+                    let skinColorStyle = skin.color.startsWith('linear-gradient') ? `background: ${skin.color}; color: #333;` : `background-color: ${skin.color}; color: ${['yellow', 'gold', 'diamond'].includes(id) ? '#333' : 'white'};`;
+                    listItem.style = skinColorStyle;
+
+                    let buttonHTML = `<h4>${skin.name}</h4><p class="rarity-${skin.rarity}">${skin.rarity.toUpperCase()}</p>`;
+                    
+                    if (id === equippedSkin) {
+                        buttonHTML += `<p class="equipped-status">🔥 ЭКИПИРОВАН</p>`;
+                    } else {
+                        buttonHTML += `<button class="btn-equip" onclick="equipSkin('${id}')">Экипировать</button>`;
+                    }
+                    
+                    if (id !== 'green') {
+                        buttonHTML += `<button class="btn-sell" onclick="sellSkin('${id}')">Продать (${refundPrice})</button>`;
+                    }
+                    
+                    listItem.innerHTML = buttonHTML;
+                    inventorySkinsList.appendChild(listItem);
+                }
+            }
+            if (!hasSkins) {
+                inventorySkinsList.innerHTML = '<p style="padding: 20px;">Ваш инвентарь пуст. Загляните в Магазин или откройте Кейс!</p>';
+            }
+        }
+
+        window.buySkin = function(id, price) { 
+            if (SKINS[id].owned) return;
+            if (coins >= price) {
+                coins -= price; SKINS[id].owned = true; updateAllUI();
+                alert(`Скин "${SKINS[id].name}" куплен!`);
+                saveProgress(false); // Тихое сохранение
+            } else { alert(`Недостаточно монет! Требуется ${price}, у вас ${coins}.`); }
+        }
+        window.equipSkin = function(id) { 
+            if (SKINS[id].owned) {
+                equippedSkin = id; updateAllUI();
+                alert(`Скин "${SKINS[id].name}" экипирован!`);
+                saveProgress(false); // Тихое сохранение
+            } else { alert('Скин не куплен!'); }
+        }
+        window.sellSkin = function(id) { 
+            if (id === 'green') { alert('Базовый скин продать нельзя.'); return; }
+            if (id === equippedSkin) { alert('Сначала снимите скин, прежде чем продавать его.'); return; }
+            if (SKINS[id].owned) {
+                const refund = Math.floor(SKINS[id].price / 2); coins += refund;
+                SKINS[id].owned = false; updateAllUI();
+                alert(`Скин "${SKINS[id].name}" продан за ${refund} монет!`);
+                saveProgress(false); // Тихое сохранение
+            }
+        }
+
+        function renderAchievements() {
+            const achievementsDisplay = document.getElementById('achievements-display');
+            achievementsDisplay.innerHTML = '';
+
+            for (const id in ACHIEVEMENTS) {
+                const achievement = ACHIEVEMENTS[id];
+                const item = document.createElement('div');
+                item.className = `achievement-item ${achievement.unlocked ? 'unlocked' : ''}`;
+                
+                const statusIcon = achievement.unlocked ? achievement.icon : '🔒';
+                
+                item.innerHTML = `
+                    <h4>${achievement.name}</h4>
+                    <div class="achievement-status">${statusIcon}</div>
+                    <p>${achievement.description}</p>
+                `;
+                achievementsDisplay.appendChild(item);
+            }
+        }
+        
+        // --- ФУНКЦИИ КЕЙСОВ ---
+
+        function determineDrop(caseType) {
+            const chances = caseType === 'basic' ? BASIC_CASE_CHANCES : PREMIUM_CASE_CHANCES;
+            const total = Object.values(chances).reduce((sum, val) => sum + val, 0);
+            let rand = Math.random() * total;
+
+            let droppedRarity = '';
+            for (const rarity in chances) {
+                if (rand < chances[rarity]) {
+                    droppedRarity = rarity;
+                    break;
+                }
+                rand -= chances[rarity];
+            }
+
+            const availableSkins = Object.keys(SKINS).filter(id => SKINS[id].rarity === droppedRarity);
+            const nonOwnedSkins = availableSkins.filter(id => !SKINS[id].owned);
+
+            const finalPool = nonOwnedSkins.length > 0 ? nonOwnedSkins : availableSkins;
+            
+            return finalPool[Math.floor(Math.random() * finalPool.length)];
+        }
+
+        window.buyCase = function(price, caseType) {
+            if (coins < price) {
+                alert('Недостаточно монет для покупки кейса!');
+                return;
+            }
+
+            coins -= price;
+            casesOwned++;
+            updateAllUI();
+            
+            caseReady = true;
+            openCaseButton.disabled = false;
+            openCaseButton.style.backgroundColor = '#2ecc71';
+            caseStatus.textContent = 'Кейс куплен! Жмите "Открыть Кейс"';
+            caseStatus.style.color = '#2ecc71';
+
+            winningsId = determineDrop(caseType); 
+            
+            prepareRoll(winningsId);
+            saveProgress(false); // Тихое сохранение
+        }
+
+        function prepareRoll(winningId) {
+            rollElement.innerHTML = '';
+            const allSkinIds = Object.keys(SKINS);
+            // Определяем индекс выигрыша в середине (50-й элемент)
+            const winIndex = 50; 
+            const totalItems = winIndex + 50; 
+
+            for (let i = 0; i < totalItems; i++) {
+                let skinId;
+                if (i === winIndex) {
+                    skinId = winningId; 
+                } else {
+                    // Случайный скин для заполнения ленты
+                    skinId = allSkinIds[Math.floor(Math.random() * allSkinIds.length)]; 
+                }
+                
+                const skin = SKINS[skinId];
+                const item = document.createElement('div');
+                item.className = 'roll-item';
+                let skinColorStyle = skin.color.startsWith('linear-gradient') ? `background: ${skin.color};` : `background-color: ${skin.color};`;
+                
+                item.style = skinColorStyle;
+                // Не используем getRarityColor, чтобы не получить сбой, если цвета не загрузятся
+                item.style.color = ['yellow', 'gold', 'diamond', 'rainbow'].includes(skinId) ? '#333' : 'white';
+                item.textContent = skin.name;
+                rollElement.appendChild(item);
+            }
+
+            // Сброс анимации
+            rollElement.style.transition = 'none';
+            rollElement.style.transform = 'translateX(0px)';
+            
+            rollElement.offsetHeight; // Принудительная перерисовка
+            
+            openCaseButton.disabled = false; 
+        }
+
+        window.openCaseAnimation = function() {
+            if (!caseReady || casesOwned < 1 || !winningsId) {
+                alert('Сначала купите и подготовьте кейс.');
+                return;
+            }
+
+            casesOwned--; 
+            caseReady = false;
+            openCaseButton.disabled = true;
+            openCaseButton.style.backgroundColor = '#c0392b';
+            caseStatus.textContent = 'Открытие...';
+
+            const winIndex = 50;
+            // Центрируем выигрыш (50-й элемент)
+            const wrapperWidth = document.getElementById('case-result-wrapper').clientWidth;
+            const offset = (winIndex * rollItemWidth) + (rollItemWidth / 2) - (wrapperWidth / 2);
+            const randomShift = (Math.random() * rollItemWidth * 0.9) - (rollItemWidth * 0.45); // Небольшой случайный сдвиг
+
+            rollElement.style.transition = 'transform 5s cubic-bezier(0.2, 0.9, 0.3, 1)';
+            rollElement.style.transform = `translateX(-${offset + randomShift}px)`;
+
+            setTimeout(() => {
+                const droppedSkin = SKINS[winningsId];
+                processWinnings(winningsId, droppedSkin);
+                
+                openCaseButton.style.backgroundColor = '#555';
+                caseStatus.textContent = 'Кейс открыт. Купите новый.';
+                updateAllUI();
+                winningsId = null; 
+                saveProgress(false); // Тихое сохранение после открытия
+            }, 5100); 
+        }
+
+        function processWinnings(droppedId, droppedSkin) {
+            const alreadyOwned = SKINS[droppedId].owned;
+            let message;
+
+            if (alreadyOwned) {
+                const refund = Math.floor(droppedSkin.price * 0.5);
+                coins += refund;
+                message = `🎉 Поздравляем! Выпал ${droppedSkin.name} (${droppedSkin.rarity.toUpperCase()}), но он у вас уже есть. Получите ${refund} монет в качестве компенсации.`;
+            } else {
+                SKINS[droppedId].owned = true;
+                message = `🎉 ПОБЕДА! Вы получили новый скин: ${droppedSkin.name} (${droppedSkin.rarity.toUpperCase()})!`;
+            }
+
+            alert(message);
+        }
+        
+        // --- УПРАВЛЕНИЕ ВКЛАДКАМИ ---
+
+        window.showTab = function(tabId) {
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+
+            const currentTab = document.getElementById(`${tabId}-content`);
+            // Специально для difficulty-menu, так как она не имеет -content суффикса
+            if (tabId === 'difficulty-menu') {
+                document.getElementById('difficulty-menu-content').classList.add('active');
+            } else if (currentTab) {
+                currentTab.classList.add('active');
+            }
+            
+            if (tabId !== 'game' && gameLoopInterval) {
+                 clearInterval(gameLoopInterval);
+            }
+            
+            const isMainMenu = (tabId === 'main-menu' || tabId === 'difficulty-menu'); 
+            const hasHeader = !isMainMenu; 
+            
+            headerBar.style.display = hasHeader ? 'flex' : 'none';
+            
+            document.body.style.background = isMainMenu ? 'linear-gradient(135deg, #A50000, #FF4500)' : '#2c3e50';
+            
+            const showProgression = ['shop', 'cases', 'inventory', 'stats', 'achievements'].includes(tabId);
+            progressionDisplay.style.display = showProgression ? 'flex' : 'none';
+            
+            if (tabId === 'shop') { renderShop(); } 
+            else if (tabId === 'cases') {
+                caseReady = false; winningsId = null; openCaseButton.disabled = true; openCaseButton.style.backgroundColor = '#555';
+                caseStatus.textContent = 'Купите кейс, чтобы начать.'; caseStatus.style.color = '#ecf0f1';
+                // Подготовка пустой ленты
+                prepareRoll('green'); 
+            } else if (tabId === 'inventory') { renderInventory(); } 
+            else if (tabId === 'stats') { renderStats(); } 
+            else if (tabId === 'achievements') { renderAchievements(); }
+            
+            updateAllUI();
+        }
+
+
+        // --- ОБНОВЛЕНИЕ UI ---
+
+        window.updateAllUI = function() {
+            scoreDisplay.textContent = score;
+            coinsDisplay.textContent = coins;
+            if (document.getElementById('current-skin-name')) {
+                document.getElementById('current-skin-name').textContent = SKINS[equippedSkin].name;
+            }
+            
+            // Обновление выбранной сложности и режима в меню выбора
+            if (difficultyMenuContent.classList.contains('active')) {
+                document.querySelectorAll('.difficulty-options button').forEach(btn => {
+                    btn.classList.remove('selected');
+                    const speedValue = parseInt(btn.id.split('-')[1]);
+                    if (speedValue === baseFrameRate) {
+                        btn.classList.add('selected');
+                    }
+                });
+                document.querySelectorAll('.map-options button').forEach(btn => {
+                    btn.classList.remove('selected');
+                    if (btn.id.split('-')[1] === mapMode) {
+                        btn.classList.add('selected');
+                    }
+                });
+            }
+
+            // Обновление текущей вкладки, если она открыта
+            const activeTab = document.querySelector('.tab-content.active');
+            if (activeTab) {
+                const tabId = activeTab.id.replace('-content', '');
+                if (tabId === 'shop') renderShop();
+                else if (tabId === 'inventory') renderInventory();
+                else if (tabId === 'stats') renderStats();
+                else if (tabId === 'achievements') renderAchievements();
+            }
+        }
+        
+        // Инициализация
+        window.onload = function() {
+            loadProgress();
+            
+            // Установка выбранных значений в меню выбора
+            const diffButton = document.getElementById(`speed-${baseFrameRate}`);
+            if (diffButton) {
+                document.querySelectorAll('.difficulty-options button').forEach(btn => btn.classList.remove('selected'));
+                diffButton.classList.add('selected');
+            }
+
+            const mapButton = document.getElementById(`map-${mapMode}`);
+            if (mapButton) {
+                document.querySelectorAll('.map-options button').forEach(btn => btn.classList.remove('selected'));
+                mapButton.classList.add('selected');
+            }
+
+            showTab('main-menu');
+            updateAllUI();
+        };
+
+    </script>
+</body>
+</html>
